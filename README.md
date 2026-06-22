@@ -12,8 +12,6 @@ This repository contains the code and resources for the paper titled **"Can Larg
 - [Experiments](#experiments)
 - [Results](#results)
 - [Citation](#citation)
-- [Contributing](#contributing)
-- [Acknowledgments](#acknowledgments)
 - [License](#license)
 
 ## Introduction
@@ -42,9 +40,46 @@ The project introduces ComLLM, a novel framework that leverages LLMs with graph 
    pip install -r requirements.txt
    ```
 
-3. Download the datasets:
-   - The Human Disease Network (HDN) and Disease-Symptoms Network (DSN) datasets are required for training. Instructions for obtaining them can be found in the `data/` directory.
+3. Set your OpenAI API key:
+   ```bash
+   export OPENAI_API_KEY="sk-..."
+   ```
 
+The Human Disease Network (HDN) and Disease-Symptoms Network (DSN) datasets are
+already included under [`data/`](data/):
+
+- `data/human-disease.gml` — Human Disease Network graph
+- `data/DN.csv` — Disease-Symptoms Network edges
+- `data/updated_disease_descriptions.csv` — disease descriptions used for prompting
+
+## Usage
+
+All scripts are intended to be run from the repository root.
+
+1. **(Optional) Build the RAG corpus.** A pre-built Chroma vector store is included
+   under [`vectordb/`](vectordb/), along with a sample PubMed dump at
+   `rag/pubmed_article_April-2024.json`. To refresh the PubMed abstracts:
+   ```bash
+   python rag/download_pubmed.py \
+     --output_json rag/pubmed_article_April-2024.json \
+     --start_date "2024/04/01" \
+     --end_date "2024/04/30" \
+     --num_articles 1000
+   ```
+   The vector store is (re)built automatically on first use if `vectordb/` is missing.
+
+2. **Preprocess a disease network.** Each preprocessing script builds the DGL graph
+   and the positive/negative train/test edge splits:
+   ```bash
+   python preprocessing/large_disease_network.py   # Disease-Symptoms Network
+   python preprocessing/small_disease_network.py    # Human Disease Network
+   ```
+
+3. **Run link prediction.** This loads the splits, prompts the LLM (with RAG), and
+   reports AUC, average precision, F1, precision, and recall:
+   ```bash
+   python llm_link_prediction.py
+   ```
 
 ## Experiments
 

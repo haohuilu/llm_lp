@@ -2,9 +2,14 @@ openai
 pandas
 numpy
 scipy
-sklearn
+scikit-learn
 networkx
 langchain
+langchain-community
+chromadb
+pypdf
+jq
+biopython
 torch
 dgl
 transformers

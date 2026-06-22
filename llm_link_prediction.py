@@ -1,27 +1,33 @@
-from openai import OpenAI
-import pandas as pd
-import openai
-import openai
-import re
-import numpy as np
 import os
-from sklearn.metrics import roc_auc_score, average_precision_score,  precision_score, recall_score, f1_score
+import re
+
+import numpy as np
+import pandas as pd
 import networkx as nx
+from openai import OpenAI
+from sklearn.metrics import (
+    roc_auc_score,
+    average_precision_score,
+    precision_score,
+    recall_score,
+    f1_score,
+)
 
 from rag.rag_model import rag_chat
-from preprocessing.small_disease_network import split_edges
-from preprocessing.large_disease_network import split_edges
+from preprocessing.large_disease_network import split_edges, g
+
+# Set the OPENAI_API_KEY environment variable before running, e.g.
+#   export OPENAI_API_KEY="sk-..."
+client = OpenAI()
 
 train_g, train_pos_g, train_neg_g, test_pos_g, test_neg_g = split_edges(g)
 
-os.environ["OPENAI_API_KEY"]  = 'sk-YOUR OPEN AI KEY'
-client = OpenAI()
-node = pd.read_csv("updated_disease_descriptions.csv")
+node = pd.read_csv("data/updated_disease_descriptions.csv")
 
 output_templates = {
-    'zero_shot': "Is there a potential relationship between {src_name} and {dst_name}? {src_name} is {src_dec}, {dst_name} is {dst_dec}. Evaluate and respond with '1' for a strong link and '0' for a weak or no link. Do Not provide your reasoning.",
+    'zero_shot': "Is there a potential relationship between {src_name} and {dst_name}? {src_name} is {src_desc}, {dst_name} is {dst_desc}. Evaluate and respond with '1' for a strong link and '0' for a weak or no link. Do Not provide your reasoning.",
     'few_shot': ("For example: There are links in the following diseases: Node ID: {train_src_id}, Disease: {train_src} has relationship with Node ID: {train_dst_id}, Disease: {train_dst}. "
-                 "Is there a potential relationship between {src_name} and {dst_name}? {src_name} is {src_dec}, {dst_name} is {dst_dec}. Evaluate and respond with '1' for a strong link and '0' for a weak or no link. Do Not provide your reasoning."),
+                 "Is there a potential relationship between {src_name} and {dst_name}? {src_name} is {src_desc}, {dst_name} is {dst_desc}. Evaluate and respond with '1' for a strong link and '0' for a weak or no link. Do Not provide your reasoning."),
     'chain_of_thought': ("Step-by-step, analyze whether there is a potential relationship between {src_name} and {dst_name}. "
                          "That indicates one might lead to or be associated with the other. "
                          "Evaluate and respond with '1' for a strong link and '0' for a weak or no link. Do Not provide your reasoning."),
@@ -35,14 +41,14 @@ output_templates = {
 
 def generate_description(graph, src, dst, df, output_type='zero_shot'):
     # Fetching node information
-    src_name = df[df['Id'] == src]['label'].values[0]
+    src_name = df[df['Id'] == src]['Disease Term'].values[0]
     src_desc = df[df['Id'] == src]['Description'].values[0]
-    dst_name = df[df['Id'] == dst]['label'].values[0]
+    dst_name = df[df['Id'] == dst]['Disease Term'].values[0]
     dst_desc = df[df['Id'] == dst]['Description'].values[0]
-    
+
     # Calculating graph metrics
     common_neighbors = set(graph.successors(src)).intersection(set(graph.successors(dst)))
-    common_neighbors_names = df[df['Id'].isin(common_neighbors)]['label'].tolist()
+    common_neighbors_names = df[df['Id'].isin(common_neighbors)]['Disease Term'].tolist()
     src_degree = graph.out_degree(src)
     dst_degree = graph.out_degree(dst)
     path_exists = "Yes" if nx.has_path(graph, src, dst) else "No"
@@ -55,17 +61,6 @@ def generate_description(graph, src, dst, df, output_type='zero_shot'):
         common_count=len(common_neighbors), common_neighbors=', '.join(common_neighbors_names),
         src_degree=src_degree, dst_degree=dst_degree, path_exists=path_exists, shortest_path=shortest_path
     )
-
-def compute_scores(graph, df, pos=True):
-    """ Compute scores for all edges in a graph """
-    src, dst = graph.edges()
-    scores = []
-    for s, d in zip(src.tolist(), dst.tolist()):
-        desc = generate_description(graph, s, d, df)
-        score = query_gpt(desc)
-        if score is not None:  # Ensure score is not None
-            scores.append(score)
-    return np.array(scores)
 
 def query_gpt(description):
     response = rag_chat({"query": description})
@@ -85,7 +80,7 @@ def query_gpt(description):
 
     # Default or error handling case
     print(f"Unexpected response: {text_response}")
-    return None  # Return None or consider raising an exception or logging an errorr
+    return None  # Return None or consider raising an exception or logging an error
 
 
 def print_first_ten_edges_with_disease(graph, graph_name, df):
@@ -97,13 +92,13 @@ def print_first_ten_edges_with_disease(graph, graph_name, df):
     dst_list = dst.tolist()
 
     # Print the first ten edges with disease terms
-    print(f"There are links in the following dieases:")
+    print("There are links in the following diseases:")
     for i in range(min(10, len(src_list))):  # Ensure we do not go out of bounds
         src_id = src_list[i]
         dst_id = dst_list[i]
         src_name = df[df['Id'] == src_id]['Disease Term'].values[0]  # Lookup source disease term
         dst_name = df[df['Id'] == dst_id]['Disease Term'].values[0]  # Lookup destination disease term
-        print(f"Node ID: {src_id}, Disease: {src_name} has relatiobship with Node ID: {dst_id}, Disease: {dst_name}")
+        print(f"Node ID: {src_id}, Disease: {src_name} has relationship with Node ID: {dst_id}, Disease: {dst_name}")
 
 # Example usage, assuming you have a DataFrame 'members_df' with 'Id' and 'Disease Term' columns
 print_first_ten_edges_with_disease(train_pos_g, "Positive Training Graph", node)
@@ -117,13 +112,13 @@ def print_first_ten_neg_edges_with_disease(graph, graph_name, df):
     dst_list = dst.tolist()
 
     # Print the first ten edges with disease terms
-    print("There are no links in the following dieases:")
+    print("There are no links in the following diseases:")
     for i in range(min(10, len(src_list))):  # Ensure we do not go out of bounds
         src_id = src_list[i]
         dst_id = dst_list[i]
         src_name = df[df['Id'] == src_id]['Disease Term'].values[0]  # Lookup source disease term
         dst_name = df[df['Id'] == dst_id]['Disease Term'].values[0]  # Lookup destination disease term
-        print(f"Node ID: {src_id}, Disease: {src_name} has no relatiobship with Node ID: {dst_id}, Disease: {dst_name}")
+        print(f"Node ID: {src_id}, Disease: {src_name} has no relationship with Node ID: {dst_id}, Disease: {dst_name}")
 
 # Example usage, assuming you have a DataFrame 'members_df' with 'Id' and 'Disease Term' columns
 print_first_ten_neg_edges_with_disease(train_pos_g, "NEGATIVE Training Graph", node)

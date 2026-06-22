@@ -8,7 +8,7 @@ import mpmath
 from itertools import product
 import os
 import pandas as pd
-import openai
+from openai import OpenAI
 import dgl
 import torch
 from dgl.data import DGLDataset
@@ -33,8 +33,8 @@ edges_df['src'] = [G.vs[edge.source]['name'] if 'name' in G.vertex_attributes() 
 edges_df['dsc'] = [G.vs[edge.target]['name'] if 'name' in G.vertex_attributes() else edge.target for edge in G.es]
 
 # Get disease feature
-os.environ["OPENAI_API_KEY"]  = 'sk-YOUROPENKEY'
-
+# Set the OPENAI_API_KEY environment variable before running, e.g.
+#   export OPENAI_API_KEY="sk-..."
 client = OpenAI()
 # System prompt for the AI
 system_prompt = "You are an expert in the healthcare industry. Please provide a description of the following diseases."

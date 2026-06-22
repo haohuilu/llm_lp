@@ -11,7 +11,8 @@ from langchain.document_loaders import DirectoryLoader
 
 
 
-os.environ["OPENAI_API_KEY"]  = 'sk-Your OPEN AI KEY'
+# Set the OPENAI_API_KEY environment variable before running, e.g.
+#   export OPENAI_API_KEY="sk-..."
 
 embedding=OpenAIEmbeddings(model="text-embedding-3-large")
 
@@ -29,7 +30,7 @@ def metadata_func(record: dict, metadata: dict) -> dict:
     return metadata
 
 loader = JSONLoader(
-    file_path='/data/pubmed_article_april-2024.json',
+    file_path='./rag/pubmed_article_April-2024.json',
     jq_schema='.[]',
     content_key='article_abstract',
     metadata_func=metadata_func)
@@ -45,7 +46,7 @@ print(f"{len(data)} pubmed articles are converted to {len(chunks)} text fragment
 chunks[0]
 
 def create_vectordb(file_dir:str="./rag/raw_data/", embedding=embedding):
-    persist_directory = './rag/vectordb'
+    persist_directory = './vectordb'
 
     # Here we test with OpenAIEmbeddings first
     vectordb = Chroma.from_documents(documents=chunks, 
@@ -55,7 +56,7 @@ def create_vectordb(file_dir:str="./rag/raw_data/", embedding=embedding):
     return vectordb
 
 
-def load_vectordb(persist_directory:str="./data/vectordb/", embedding=embedding):
+def load_vectordb(persist_directory:str="./vectordb", embedding=embedding):
     vectordb = Chroma(persist_directory=persist_directory,
                     embedding_function=embedding)
     return vectordb
@@ -74,7 +75,7 @@ def rag_chat(query:str):
 
     llm = ChatOpenAI(model = "gpt-3.5-turbo", temperature=0, max_tokens=50)
 
-    if not os.path.exists("./rag/vectordb"):
+    if not os.path.exists("./vectordb"):
         print("Vector DB not found. Creating new one...")
         vectordb = create_vectordb()
         

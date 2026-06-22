@@ -17,8 +17,8 @@ import torch
 from openai import OpenAI
 
 
-df = pd.read_csv("DN.csv")
-members = pd.read_csv("updated_disease_descriptions.csv")
+df = pd.read_csv("data/DN.csv")
+members = pd.read_csv("data/updated_disease_descriptions.csv")
 
 
 # Get all unique disease terms from both columns
@@ -31,7 +31,8 @@ term_to_label = {term: i for i, term in enumerate(unique_terms)}
 df['MeSH Disease Term Label'] = df['MeSH Disease Term'].map(term_to_label)
 df['MeSH Disease Term.1 Label'] = df['MeSH Disease Term.1'].map(term_to_label)
 
-os.environ["OPENAI_API_KEY"]  = 'sk-YOUR OPEN AI KEY'
+# Set the OPENAI_API_KEY environment variable before running, e.g.
+#   export OPENAI_API_KEY="sk-..."
 client = OpenAI()
 
 def get_embedding(text, model="text-embedding-3-small"):
